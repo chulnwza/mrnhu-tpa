@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "mrnhu_tpa",
+  "version": "${version}",
+  "name": "mrnhu-tpa",
+  "description": "Simple /tpa teleport-request commands. Newest request always takes priority.",
+  "authors": ["mrnhu"],
+  "contact": {
+    "homepage": "https://github.com/chulnwza/mrnhu-tpa",
+    "issues": "https://github.com/chulnwza/mrnhu-tpa/issues",
+    "sources": "https://github.com/chulnwza/mrnhu-tpa"
+  },
+  "license": "MIT",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "com.mrnhu.tpa.MrnhuTpa"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "fabric-api": "*",
+    "minecraft": "~1.21.1"
+  }
+}
