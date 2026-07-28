@@ -66,9 +66,12 @@ public final class TpaManager {
                         .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/tpdeny"))
                         .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Text.literal("Click to deny"))));
 
+        long timeoutSeconds = REQUEST_TIMEOUT_TICKS / 20;
         target.sendMessage(
                 Text.literal(sender.getGameProfile().getName() + " wants to teleport to you. ").formatted(Formatting.YELLOW)
-                        .append(accept).append(Text.literal(" ")).append(deny),
+                        .append(accept).append(Text.literal(" ")).append(deny)
+                        .append(Text.literal(" or type /tpaccept or /tpdeny").formatted(Formatting.GRAY))
+                        .append(Text.literal(" (expires in " + timeoutSeconds + "s)").formatted(Formatting.DARK_GRAY)),
                 false
         );
 
