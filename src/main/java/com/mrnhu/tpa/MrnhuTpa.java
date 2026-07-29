@@ -1,6 +1,7 @@
 package com.mrnhu.tpa;
 
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import me.lucko.fabric.api.permissions.v0.Permissions;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -17,6 +18,9 @@ import org.slf4j.LoggerFactory;
 public class MrnhuTpa implements ModInitializer {
     public static final String MOD_ID = "mrnhu_tpa";
     public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
+    public static final String TPA_PERMISSION = "mrnhu_tpa.command.tpa";
+    public static final String TPACCEPT_PERMISSION = "mrnhu_tpa.command.tpaccept";
+    public static final String TPDENY_PERMISSION = "mrnhu_tpa.command.tpdeny";
 
     private final TpaManager tpaManager = new TpaManager();
 
@@ -24,13 +28,16 @@ public class MrnhuTpa implements ModInitializer {
     public void onInitialize() {
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> {
             dispatcher.register(CommandManager.literal("tpa")
+                    .requires(Permissions.require(TPA_PERMISSION, true))
                     .then(CommandManager.argument("target", EntityArgumentType.player())
                             .executes(this::runTpa)));
 
             dispatcher.register(CommandManager.literal("tpaccept")
+                    .requires(Permissions.require(TPACCEPT_PERMISSION, true))
                     .executes(this::runAccept));
 
             dispatcher.register(CommandManager.literal("tpdeny")
+                    .requires(Permissions.require(TPDENY_PERMISSION, true))
                     .executes(this::runDeny));
         });
 

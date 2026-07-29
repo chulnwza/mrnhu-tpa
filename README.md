@@ -7,7 +7,7 @@
 
 A tiny Fabric mod that adds the classic `/tpa`, `/tpaccept`, and `/tpdeny` teleport-request commands to your Minecraft server — nothing else.
 
-No config files, no permission setup, no client mod required, no bloat. Install it, restart, done.
+No config files, no required permission setup, no client mod required, no bloat. Install it, restart, done.
 
 ## Why
 
@@ -28,13 +28,25 @@ Most "tpa" plugins/mods come bundled into a huge permissions/economy/homes suite
 
 When a request arrives, the target receives a chat message with clickable **[Accept]** / **[Deny]** buttons — typing the command works too.
 
+## Permissions
+
+mrnhu-tpa works out of the box, but also exposes permission nodes for Fabric-compatible permission managers such as LuckPerms.
+
+| Permission node | Default | Description |
+|---|---|---|
+| `mrnhu_tpa.command.tpa` | Allowed | Allows `/tpa <player>`. |
+| `mrnhu_tpa.command.tpaccept` | Allowed | Allows `/tpaccept`. |
+| `mrnhu_tpa.command.tpdeny` | Allowed | Allows `/tpdeny`. |
+
+The default is allowed so existing servers keep the same behavior until you explicitly deny or override these nodes in your permission manager.
+
 ## Behavior
 
 - **Only the newest request counts.** If two players `/tpa` you before you respond, accepting or denying always resolves the most recent one; the earlier sender is notified that their request was replaced.
 - **Requests expire after 60 seconds**, so a stale request can't suddenly resolve minutes or days later.
 - **Disconnects clean up automatically.** If either player logs off before the request is answered, it's dropped — no orphaned state.
 - **Teleportation is instant** — same-dimension or cross-dimension, no cooldown or warmup. This mod intentionally does nothing fancier than the three commands above.
-- **No permission node.** Any player who can run commands can use `/tpa`, `/tpaccept`, and `/tpdeny`. If you need to restrict access, gate it with your permission manager of choice (e.g. LuckPerms) at the vanilla command level.
+- **Permission manager friendly.** `/tpa`, `/tpaccept`, and `/tpdeny` each have a permission node while remaining allowed by default.
 
 ## Installing
 
@@ -58,7 +70,7 @@ When a request arrives, the target receives a chat message with clickable **[Acc
 No. This is a server-side mod — vanilla clients connect and play normally.
 
 **Does it need a permissions plugin?**
-No, it works out of the box. If you want to restrict who can use the commands, layer your own permission manager on top.
+No, it works out of the box. If you want to restrict who can use the commands, deny or override the command permission nodes in your permission manager.
 
 **Does it conflict with other tpa plugins/mods?**
 It shouldn't, but running two teleport-request systems side by side is redundant — pick one.
