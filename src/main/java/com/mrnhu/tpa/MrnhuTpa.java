@@ -19,18 +19,33 @@ public class MrnhuTpa implements ModInitializer {
     public static final String MOD_ID = "mrnhu_tpa";
     public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
     public static final String TPA_PERMISSION = "mrnhu_tpa.command.tpa";
+    public static final String TPAHERE_PERMISSION = "mrnhu_tpa.command.tpahere";
     public static final String TPACCEPT_PERMISSION = "mrnhu_tpa.command.tpaccept";
     public static final String TPDENY_PERMISSION = "mrnhu_tpa.command.tpdeny";
+    public static final String TPACANCEL_PERMISSION = "mrnhu_tpa.command.tpacancel";
+    public static final String TPTOGGLE_PERMISSION = "mrnhu_tpa.command.tptoggle";
+    public static final String COOLDOWN_BYPASS_PERMISSION = "mrnhu_tpa.bypass.cooldown";
 
-    private final TpaManager tpaManager = new TpaManager();
+    private TpaConfig config;
+    private TpaManager tpaManager;
 
     @Override
     public void onInitialize() {
+        config = TpaConfig.load();
+        tpaManager = new TpaManager(config);
+
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> {
             dispatcher.register(CommandManager.literal("tpa")
                     .requires(Permissions.require(TPA_PERMISSION, true))
                     .then(CommandManager.argument("target", EntityArgumentType.player())
                             .executes(this::runTpa)));
+
+            if (config.enableTpahere()) {
+                dispatcher.register(CommandManager.literal("tpahere")
+                        .requires(Permissions.require(TPAHERE_PERMISSION, true))
+                        .then(CommandManager.argument("target", EntityArgumentType.player())
+                                .executes(this::runTpahere)));
+            }
 
             dispatcher.register(CommandManager.literal("tpaccept")
                     .requires(Permissions.require(TPACCEPT_PERMISSION, true))
@@ -39,6 +54,18 @@ public class MrnhuTpa implements ModInitializer {
             dispatcher.register(CommandManager.literal("tpdeny")
                     .requires(Permissions.require(TPDENY_PERMISSION, true))
                     .executes(this::runDeny));
+
+            if (config.enableTpacancel()) {
+                dispatcher.register(CommandManager.literal("tpacancel")
+                        .requires(Permissions.require(TPACANCEL_PERMISSION, true))
+                        .executes(this::runCancel));
+            }
+
+            if (config.enableTptoggle()) {
+                dispatcher.register(CommandManager.literal("tptoggle")
+                        .requires(Permissions.require(TPTOGGLE_PERMISSION, true))
+                        .executes(this::runToggle));
+            }
         });
 
         ServerTickEvents.END_SERVER_TICK.register(server ->
@@ -47,19 +74,28 @@ public class MrnhuTpa implements ModInitializer {
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) ->
                 tpaManager.onPlayerDisconnect(handler.getPlayer().getUuid()));
 
-        LOGGER.info("[mrnhu-tpa] Ready: /tpa <player>, /tpaccept, /tpdeny");
+        LOGGER.info("[mrnhu-tpa] Ready: timeout={}s, cooldown={}s", config.requestTimeoutSeconds(), config.cooldownSeconds());
     }
 
     private int runTpa(com.mojang.brigadier.context.CommandContext<ServerCommandSource> ctx) throws CommandSyntaxException {
         ServerPlayerEntity sender = ctx.getSource().getPlayerOrThrow();
         ServerPlayerEntity target = EntityArgumentType.getPlayer(ctx, "target");
 
+        long currentTick = ctx.getSource().getServer().getTicks();
         TpaManager.SendResult result = tpaManager.sendRequest(
-                ctx.getSource().getServer(), sender, target, ctx.getSource().getServer().getTicks());
+                ctx.getSource().getServer(), sender, target, currentTick, canBypassCooldown(ctx.getSource()));
+        reportSendResult(ctx, result, sender, target, currentTick);
+        return 1;
+    }
 
-        if (result == TpaManager.SendResult.SELF_TARGET) {
-            ctx.getSource().sendError(Text.literal("You can't send a teleport request to yourself."));
-        }
+    private int runTpahere(com.mojang.brigadier.context.CommandContext<ServerCommandSource> ctx) throws CommandSyntaxException {
+        ServerPlayerEntity sender = ctx.getSource().getPlayerOrThrow();
+        ServerPlayerEntity target = EntityArgumentType.getPlayer(ctx, "target");
+
+        long currentTick = ctx.getSource().getServer().getTicks();
+        TpaManager.SendResult result = tpaManager.sendHereRequest(
+                ctx.getSource().getServer(), sender, target, currentTick, canBypassCooldown(ctx.getSource()));
+        reportSendResult(ctx, result, sender, target, currentTick);
         return 1;
     }
 
@@ -77,6 +113,60 @@ public class MrnhuTpa implements ModInitializer {
                 ctx.getSource().getServer(), target, ctx.getSource().getServer().getTicks());
         reportRespondResult(ctx, result);
         return 1;
+    }
+
+    private int runCancel(com.mojang.brigadier.context.CommandContext<ServerCommandSource> ctx) throws CommandSyntaxException {
+        ServerPlayerEntity sender = ctx.getSource().getPlayerOrThrow();
+        TpaManager.CancelResult result = tpaManager.cancelLatestSentRequest(
+                ctx.getSource().getServer(), sender, ctx.getSource().getServer().getTicks());
+        if (result == TpaManager.CancelResult.NO_REQUEST) {
+            ctx.getSource().sendFeedback(
+                    () -> Text.literal("You have no outgoing teleport request.").formatted(Formatting.GRAY), false);
+        }
+        return 1;
+    }
+
+    private int runToggle(com.mojang.brigadier.context.CommandContext<ServerCommandSource> ctx) throws CommandSyntaxException {
+        ServerPlayerEntity player = ctx.getSource().getPlayerOrThrow();
+        boolean acceptingRequests = tpaManager.toggleReceiving(ctx.getSource().getServer(), player);
+        if (acceptingRequests) {
+            ctx.getSource().sendFeedback(
+                    () -> Text.literal("You are now accepting teleport requests.").formatted(Formatting.GREEN), false);
+        } else {
+            ctx.getSource().sendFeedback(
+                    () -> Text.literal("You are no longer accepting teleport requests.").formatted(Formatting.GRAY), false);
+        }
+        return 1;
+    }
+
+    private void reportSendResult(
+            com.mojang.brigadier.context.CommandContext<ServerCommandSource> ctx,
+            TpaManager.SendResult result,
+            ServerPlayerEntity sender,
+            ServerPlayerEntity target,
+            long currentTick
+    ) {
+        switch (result) {
+            case OK -> {
+                // Both players were already messaged directly inside TpaManager.
+            }
+            case SELF_TARGET -> ctx.getSource().sendError(Text.literal("You can't send a teleport request to yourself."));
+            case TARGET_NOT_ACCEPTING -> ctx.getSource().sendFeedback(
+                    () -> Text.literal(target.getGameProfile().getName() + " is not accepting teleport requests.")
+                            .formatted(Formatting.GRAY),
+                    false);
+            case COOLDOWN_ACTIVE -> {
+                long remainingSeconds = tpaManager.remainingCooldownSeconds(sender, currentTick);
+                ctx.getSource().sendFeedback(
+                        () -> Text.literal("Please wait " + remainingSeconds + "s before sending another teleport request.")
+                                .formatted(Formatting.GRAY),
+                        false);
+            }
+        }
+    }
+
+    private static boolean canBypassCooldown(ServerCommandSource source) {
+        return Permissions.check(source, COOLDOWN_BYPASS_PERMISSION, false);
     }
 
     private void reportRespondResult(com.mojang.brigadier.context.CommandContext<ServerCommandSource> ctx, TpaManager.RespondResult result) {
